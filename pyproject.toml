@@ -1,0 +1,46 @@
+[project]
+name = "bqagent"
+version = "0.1.0"
+description = "Read-only BigQuery data-analyst agent: plain-English question -> guarded SQL -> answer + chart, with an execution-accuracy eval."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "google-cloud-bigquery>=3.25",
+    "db-dtypes>=1.2",
+    "pandas>=2.2",
+    "sqlglot>=25.0",
+    "openai>=1.40",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0",
+    "altair>=5.3",
+    "streamlit>=1.38",
+]
+
+[project.scripts]
+bqagent = "bqagent.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.2", "ruff>=0.5"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bqagent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B905"]   # long SQL strings; zip() lengths are checked explicitly
+
+[tool.ruff.lint.per-file-ignores]
+"eval/*.py" = ["E402"]   # scripts add src/ to sys.path before importing

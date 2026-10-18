@@ -1,0 +1,36 @@
+# ---- BigQuery ----
+gcp:
+  project: "${GCP_PROJECT}"             # your personal sandbox project (from .env); jobs run and are billed here
+  credentials_file: "${GOOGLE_APPLICATION_CREDENTIALS}"  # read-only service account key; blank = gcloud ADC
+  location: US
+
+dataset: bigquery-public-data.thelook_ecommerce   # the dataset the agent answers questions about
+allowed_datasets:                                  # SQL may only read tables in these datasets
+  - bigquery-public-data.thelook_ecommerce
+
+bytes_cap: 1000000000      # max bytes one query may scan (1 GB); enforced at dry run AND by BigQuery itself
+max_rows: 1000             # rows returned to the agent per query
+query_timeout_s: 60
+
+# ---- LLM (Groq: open-weight models, OpenAI-compatible API) ----
+llm:
+  base_url: https://api.groq.com/openai/v1
+  api_key_env: GROQ_API_KEY
+  model: llama-3.3-70b-versatile       # check https://console.groq.com/docs/models on the day; needs tool calling
+  compare_model: openai/gpt-oss-120b   # second model for the eval comparison
+  temperature: 0
+
+agent:
+  max_steps: 8           # LLM turns per question
+  max_sql_attempts: 3    # distinct SQL drafts per question
+
+# ---- Pricing (for "cost per question"; verify on the day) ----
+pricing:
+  bq_usd_per_tib: 6.25        # BigQuery on-demand, US multi-region
+  bq_min_bytes_per_query: 10485760   # on-demand bills at least 10 MB per query
+  llm_usd_per_million_tokens:        # [input, output] on Groq's paid tier; free tier = $0 actual
+    llama-3.3-70b-versatile: [0.59, 0.79]
+    openai/gpt-oss-120b: [0.15, 0.75]
+
+eval:
+  delay_s: 2           # pause between questions (free-tier rate limits)

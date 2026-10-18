@@ -1,0 +1,579 @@
+# 50 questions with gold SQL over bigquery-public-data.thelook_ecommerce.
+# Definitions follow eval/glossary.md. Results are never stored: thelook is regenerated, so the eval
+# runs gold and agent SQL side by side. order_matters: compare row order too (else as a multiset).
+
+# ---------------- aggregate (10) ----------------
+- id: agg01
+  category: aggregate
+  difficulty: easy
+  question: How many users are there in total?
+  gold_sql: |
+    SELECT COUNT(*) AS users FROM `bigquery-public-data.thelook_ecommerce.users`
+
+- id: agg02
+  category: aggregate
+  difficulty: easy
+  question: How many orders were placed in 2024?
+  gold_sql: |
+    SELECT COUNT(*) AS orders
+    FROM `bigquery-public-data.thelook_ecommerce.orders`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+
+- id: agg03
+  category: aggregate
+  difficulty: easy
+  question: What is the average age of our users?
+  gold_sql: |
+    SELECT AVG(age) AS avg_age FROM `bigquery-public-data.thelook_ecommerce.users`
+
+- id: agg04
+  category: aggregate
+  difficulty: easy
+  question: How many products are there in each department?
+  gold_sql: |
+    SELECT department, COUNT(*) AS products
+    FROM `bigquery-public-data.thelook_ecommerce.products`
+    GROUP BY department
+
+- id: agg05
+  category: aggregate
+  difficulty: medium
+  question: What share of the orders placed in 2024 were cancelled?
+  gold_sql: |
+    SELECT COUNTIF(status = 'Cancelled') / COUNT(*) AS cancelled_share
+    FROM `bigquery-public-data.thelook_ecommerce.orders`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+
+- id: agg06
+  category: aggregate
+  difficulty: easy
+  question: How many users signed up from each traffic source?
+  gold_sql: |
+    SELECT traffic_source, COUNT(*) AS users
+    FROM `bigquery-public-data.thelook_ecommerce.users`
+    GROUP BY traffic_source
+
+- id: agg07
+  category: aggregate
+  difficulty: easy
+  question: What is the average retail price of products in each category?
+  gold_sql: |
+    SELECT category, AVG(retail_price) AS avg_retail_price
+    FROM `bigquery-public-data.thelook_ecommerce.products`
+    GROUP BY category
+
+- id: agg08
+  category: aggregate
+  difficulty: easy
+  question: How many distinct product brands do we carry?
+  gold_sql: |
+    SELECT COUNT(DISTINCT brand) AS brands FROM `bigquery-public-data.thelook_ecommerce.products`
+
+- id: agg09
+  category: aggregate
+  difficulty: easy
+  question: Which 5 countries have the most users, and how many users does each have?
+  gold_sql: |
+    SELECT country, COUNT(*) AS users
+    FROM `bigquery-public-data.thelook_ecommerce.users`
+    GROUP BY country
+    ORDER BY users DESC, country
+    LIMIT 5
+
+- id: agg10
+  category: aggregate
+  difficulty: medium
+  question: What was total revenue in 2024?
+  gold_sql: |
+    SELECT SUM(sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items`
+    WHERE status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM created_at) = 2024
+
+# ---------------- join (10) ----------------
+- id: join01
+  category: join
+  difficulty: medium
+  question: What were the top 5 product categories by revenue in 2024?
+  gold_sql: |
+    SELECT p.category, SUM(oi.sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+    WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY p.category
+    ORDER BY revenue DESC, p.category
+    LIMIT 5
+
+- id: join02
+  category: join
+  difficulty: medium
+  question: How did 2024 revenue split by customer gender?
+  gold_sql: |
+    SELECT u.gender, SUM(oi.sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.users` u ON oi.user_id = u.id
+    WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY u.gender
+
+- id: join03
+  category: join
+  difficulty: medium
+  question: Which 10 brands brought in the most revenue in 2024?
+  gold_sql: |
+    SELECT p.brand, SUM(oi.sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+    WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY p.brand
+    ORDER BY revenue DESC, p.brand
+    LIMIT 10
+
+- id: join04
+  category: join
+  difficulty: medium
+  question: What was total profit by department in 2024?
+  gold_sql: |
+    SELECT p.department, SUM(oi.sale_price - p.cost) AS profit
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+    WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY p.department
+
+- id: join05
+  category: join
+  difficulty: hard
+  question: Which distribution center's products sold the most items in 2024 (not counting cancelled or returned items), and how many?
+  gold_sql: |
+    SELECT dc.name, COUNT(*) AS items
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+    JOIN `bigquery-public-data.thelook_ecommerce.distribution_centers` dc ON p.distribution_center_id = dc.id
+    WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY dc.name
+    ORDER BY items DESC, dc.name
+    LIMIT 1
+
+- id: join06
+  category: join
+  difficulty: medium
+  question: Which 5 customer countries generated the most revenue in 2024?
+  gold_sql: |
+    SELECT u.country, SUM(oi.sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.users` u ON oi.user_id = u.id
+    WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY u.country
+    ORDER BY revenue DESC, u.country
+    LIMIT 5
+
+- id: join07
+  category: join
+  difficulty: hard
+  question: What was the average order value in 2024 for each user signup traffic source?
+  gold_sql: |
+    SELECT u.traffic_source, SUM(oi.sale_price) / COUNT(DISTINCT oi.order_id) AS aov
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.users` u ON oi.user_id = u.id
+    WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY u.traffic_source
+
+- id: join08
+  category: join
+  difficulty: medium
+  question: How many orders were placed in 2024 by users from Brazil?
+  notes: the country value is spelled 'Brasil' in the data; the agent has to look it up
+  gold_sql: |
+    SELECT COUNT(*) AS orders
+    FROM `bigquery-public-data.thelook_ecommerce.orders` o
+    JOIN `bigquery-public-data.thelook_ecommerce.users` u ON o.user_id = u.id
+    WHERE u.country = 'Brasil' AND EXTRACT(YEAR FROM o.created_at) = 2024
+
+- id: join09
+  category: join
+  difficulty: medium
+  question: What were the 5 best-selling products by revenue in 2024? Give product name and revenue.
+  gold_sql: |
+    SELECT p.name, SUM(oi.sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+    WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY p.id, p.name
+    ORDER BY revenue DESC, p.name
+    LIMIT 5
+
+- id: join10
+  category: join
+  difficulty: hard
+  question: What was the gross margin of each product category in 2024?
+  gold_sql: |
+    SELECT p.category, SUM(oi.sale_price - p.cost) / SUM(oi.sale_price) AS gross_margin
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+    WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY p.category
+
+# ---------------- time series (10) ----------------
+- id: time01
+  category: time_series
+  difficulty: medium
+  question: Show monthly revenue for 2024.
+  order_matters: true
+  gold_sql: |
+    SELECT DATE_TRUNC(DATE(created_at), MONTH) AS month, SUM(sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items`
+    WHERE status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY month
+    ORDER BY month
+
+- id: time02
+  category: time_series
+  difficulty: easy
+  question: How many new users signed up each month in 2024?
+  order_matters: true
+  gold_sql: |
+    SELECT DATE_TRUNC(DATE(created_at), MONTH) AS month, COUNT(*) AS new_users
+    FROM `bigquery-public-data.thelook_ecommerce.users`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY month
+    ORDER BY month
+
+- id: time03
+  category: time_series
+  difficulty: medium
+  question: Which month of 2024 had the most orders, and how many?
+  gold_sql: |
+    SELECT DATE_TRUNC(DATE(created_at), MONTH) AS month, COUNT(*) AS orders
+    FROM `bigquery-public-data.thelook_ecommerce.orders`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY month
+    ORDER BY orders DESC, month
+    LIMIT 1
+
+- id: time04
+  category: time_series
+  difficulty: medium
+  question: What was revenue in each year from 2020 to 2025?
+  order_matters: true
+  gold_sql: |
+    SELECT EXTRACT(YEAR FROM created_at) AS year, SUM(sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items`
+    WHERE status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM created_at) BETWEEN 2020 AND 2025
+    GROUP BY year
+    ORDER BY year
+
+- id: time05
+  category: time_series
+  difficulty: medium
+  question: For orders placed in 2024 that have been delivered, what was the average number of days from order to delivery?
+  gold_sql: |
+    SELECT AVG(TIMESTAMP_DIFF(delivered_at, created_at, DAY)) AS avg_days_to_deliver
+    FROM `bigquery-public-data.thelook_ecommerce.orders`
+    WHERE delivered_at IS NOT NULL AND EXTRACT(YEAR FROM created_at) = 2024
+
+- id: time06
+  category: time_series
+  difficulty: medium
+  question: How did 2024 revenue break down by day of the week?
+  gold_sql: |
+    SELECT EXTRACT(DAYOFWEEK FROM created_at) AS day_of_week, SUM(sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items`
+    WHERE status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY day_of_week
+
+- id: time07
+  category: time_series
+  difficulty: medium
+  question: How many orders were there in each quarter of 2024, split by order status?
+  gold_sql: |
+    SELECT EXTRACT(QUARTER FROM created_at) AS quarter, status, COUNT(*) AS orders
+    FROM `bigquery-public-data.thelook_ecommerce.orders`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY quarter, status
+
+- id: time08
+  category: time_series
+  difficulty: easy
+  question: How many orders were placed on each day of December 2024?
+  order_matters: true
+  gold_sql: |
+    SELECT DATE(created_at) AS day, COUNT(*) AS orders
+    FROM `bigquery-public-data.thelook_ecommerce.orders`
+    WHERE DATE(created_at) BETWEEN '2024-12-01' AND '2024-12-31'
+    GROUP BY day
+    ORDER BY day
+
+- id: time09
+  category: time_series
+  difficulty: hard
+  question: Show cumulative (running total) revenue by month through 2024.
+  order_matters: true
+  gold_sql: |
+    WITH m AS (
+      SELECT DATE_TRUNC(DATE(created_at), MONTH) AS month, SUM(sale_price) AS revenue
+      FROM `bigquery-public-data.thelook_ecommerce.order_items`
+      WHERE status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM created_at) = 2024
+      GROUP BY month
+    )
+    SELECT month, SUM(revenue) OVER (ORDER BY month) AS cumulative_revenue
+    FROM m
+    ORDER BY month
+
+- id: time10
+  category: time_series
+  difficulty: hard
+  question: What was the month-over-month revenue growth rate for each month of 2024 (January compared with December 2023)?
+  order_matters: true
+  gold_sql: |
+    WITH m AS (
+      SELECT DATE_TRUNC(DATE(created_at), MONTH) AS month, SUM(sale_price) AS revenue
+      FROM `bigquery-public-data.thelook_ecommerce.order_items`
+      WHERE status NOT IN ('Cancelled', 'Returned') AND DATE(created_at) BETWEEN '2023-12-01' AND '2024-12-31'
+      GROUP BY month
+    ), g AS (
+      SELECT month, SAFE_DIVIDE(revenue - LAG(revenue) OVER (ORDER BY month),
+                                LAG(revenue) OVER (ORDER BY month)) AS mom_growth
+      FROM m
+    )
+    SELECT month, mom_growth FROM g WHERE month >= '2024-01-01' ORDER BY month
+
+# ---------------- window / ranking (8) ----------------
+- id: win01
+  category: window
+  difficulty: hard
+  question: For each department, what were the top 3 categories by 2024 revenue?
+  gold_sql: |
+    WITH r AS (
+      SELECT p.department, p.category, SUM(oi.sale_price) AS revenue
+      FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+      JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+      WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) = 2024
+      GROUP BY p.department, p.category
+    )
+    SELECT department, category, revenue
+    FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY department ORDER BY revenue DESC, category) AS rn FROM r)
+    WHERE rn <= 3
+
+- id: win02
+  category: window
+  difficulty: medium
+  question: Which 5 brands had the highest 2024 revenue within the Jeans category?
+  gold_sql: |
+    SELECT p.brand, SUM(oi.sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+    WHERE p.category = 'Jeans' AND oi.status NOT IN ('Cancelled', 'Returned')
+      AND EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY p.brand
+    ORDER BY revenue DESC, p.brand
+    LIMIT 5
+
+- id: win03
+  category: window
+  difficulty: hard
+  question: Which product category grew revenue the most (in absolute terms) from 2023 to 2024, and by how much?
+  gold_sql: |
+    WITH y AS (
+      SELECT p.category,
+             SUM(IF(EXTRACT(YEAR FROM oi.created_at) = 2024, oi.sale_price, 0)) AS rev_2024,
+             SUM(IF(EXTRACT(YEAR FROM oi.created_at) = 2023, oi.sale_price, 0)) AS rev_2023
+      FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+      JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+      WHERE oi.status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM oi.created_at) IN (2023, 2024)
+      GROUP BY p.category
+    )
+    SELECT category, rev_2024 - rev_2023 AS revenue_increase
+    FROM y
+    ORDER BY revenue_increase DESC, category
+    LIMIT 1
+
+- id: win04
+  category: window
+  difficulty: medium
+  question: How many users placed their first ever order in 2024?
+  gold_sql: |
+    SELECT COUNT(*) AS users
+    FROM (
+      SELECT user_id, MIN(created_at) AS first_order_at
+      FROM `bigquery-public-data.thelook_ecommerce.orders`
+      GROUP BY user_id
+    )
+    WHERE EXTRACT(YEAR FROM first_order_at) = 2024
+
+- id: win05
+  category: window
+  difficulty: hard
+  question: Of the users whose first order was in January 2024, how many placed another order between February and December 2024?
+  gold_sql: |
+    WITH f AS (
+      SELECT user_id
+      FROM `bigquery-public-data.thelook_ecommerce.orders`
+      GROUP BY user_id
+      HAVING DATE_TRUNC(DATE(MIN(created_at)), MONTH) = '2024-01-01'
+    )
+    SELECT COUNT(DISTINCT o.user_id) AS returning_users
+    FROM `bigquery-public-data.thelook_ecommerce.orders` o
+    JOIN f ON o.user_id = f.user_id
+    WHERE DATE(o.created_at) BETWEEN '2024-02-01' AND '2024-12-31'
+
+- id: win06
+  category: window
+  difficulty: medium
+  question: Who were the top 5 customers by 2024 revenue? Show user id, revenue and number of orders.
+  gold_sql: |
+    SELECT user_id, SUM(sale_price) AS revenue, COUNT(DISTINCT order_id) AS orders
+    FROM `bigquery-public-data.thelook_ecommerce.order_items`
+    WHERE status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY user_id
+    ORDER BY revenue DESC, user_id
+    LIMIT 5
+
+- id: win07
+  category: window
+  difficulty: hard
+  question: For each user signup traffic source, which month of 2024 had the most new signups, and how many?
+  gold_sql: |
+    WITH m AS (
+      SELECT traffic_source, DATE_TRUNC(DATE(created_at), MONTH) AS month, COUNT(*) AS signups
+      FROM `bigquery-public-data.thelook_ecommerce.users`
+      WHERE EXTRACT(YEAR FROM created_at) = 2024
+      GROUP BY traffic_source, month
+    )
+    SELECT traffic_source, month, signups
+    FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY traffic_source ORDER BY signups DESC, month) AS rn FROM m)
+    WHERE rn = 1
+
+- id: win08
+  category: window
+  difficulty: hard
+  question: For users with at least two orders, what is the average number of days between their first and second order?
+  gold_sql: |
+    WITH o AS (
+      SELECT user_id, created_at,
+             ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at, order_id) AS rn
+      FROM `bigquery-public-data.thelook_ecommerce.orders`
+    )
+    SELECT AVG(TIMESTAMP_DIFF(s.created_at, f.created_at, DAY)) AS avg_days_between
+    FROM o f
+    JOIN o s ON f.user_id = s.user_id AND f.rn = 1 AND s.rn = 2
+
+# ---------------- events / funnel (6) ----------------
+- id: evt01
+  category: events
+  difficulty: easy
+  question: How many website events of each type happened in 2024?
+  gold_sql: |
+    SELECT event_type, COUNT(*) AS events
+    FROM `bigquery-public-data.thelook_ecommerce.events`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY event_type
+
+- id: evt02
+  category: events
+  difficulty: medium
+  question: How many website sessions in 2024 included a purchase?
+  gold_sql: |
+    SELECT COUNT(DISTINCT session_id) AS sessions
+    FROM `bigquery-public-data.thelook_ecommerce.events`
+    WHERE event_type = 'purchase' AND EXTRACT(YEAR FROM created_at) = 2024
+
+- id: evt03
+  category: events
+  difficulty: medium
+  question: What was the session conversion rate in 2024?
+  gold_sql: |
+    SELECT COUNT(DISTINCT IF(event_type = 'purchase', session_id, NULL)) / COUNT(DISTINCT session_id)
+           AS conversion_rate
+    FROM `bigquery-public-data.thelook_ecommerce.events`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+
+- id: evt04
+  category: events
+  difficulty: hard
+  question: What was the 2024 session conversion rate for each website traffic source (from the events data)?
+  gold_sql: |
+    SELECT traffic_source,
+           COUNT(DISTINCT IF(event_type = 'purchase', session_id, NULL)) / COUNT(DISTINCT session_id)
+           AS conversion_rate
+    FROM `bigquery-public-data.thelook_ecommerce.events`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY traffic_source
+
+- id: evt05
+  category: events
+  difficulty: medium
+  question: What share of 2024 website events came from each browser?
+  gold_sql: |
+    SELECT browser, COUNT(*) / SUM(COUNT(*)) OVER () AS share
+    FROM `bigquery-public-data.thelook_ecommerce.events`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY browser
+
+- id: evt06
+  category: events
+  difficulty: medium
+  question: In 2024, how many sessions reached each funnel step - product page, cart and purchase?
+  gold_sql: |
+    SELECT event_type, COUNT(DISTINCT session_id) AS sessions
+    FROM `bigquery-public-data.thelook_ecommerce.events`
+    WHERE event_type IN ('product', 'cart', 'purchase') AND EXTRACT(YEAR FROM created_at) = 2024
+    GROUP BY event_type
+
+# ---------------- tricky / definitions (6) ----------------
+- id: trk01
+  category: tricky
+  difficulty: medium
+  question: What were total sales in 2023?
+  notes: '"sales" means revenue, so cancelled and returned items are excluded'
+  gold_sql: |
+    SELECT SUM(sale_price) AS revenue
+    FROM `bigquery-public-data.thelook_ecommerce.order_items`
+    WHERE status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM created_at) = 2023
+
+- id: trk02
+  category: tricky
+  difficulty: medium
+  question: How many customers do we have?
+  notes: customer = user with at least one non-cancelled order, not every signed-up user
+  gold_sql: |
+    SELECT COUNT(DISTINCT user_id) AS customers
+    FROM `bigquery-public-data.thelook_ecommerce.orders`
+    WHERE status != 'Cancelled'
+
+- id: trk03
+  category: tricky
+  difficulty: medium
+  question: What was the return rate for each product category in 2024?
+  gold_sql: |
+    SELECT p.category, COUNTIF(oi.status = 'Returned') / COUNT(*) AS return_rate
+    FROM `bigquery-public-data.thelook_ecommerce.order_items` oi
+    JOIN `bigquery-public-data.thelook_ecommerce.products` p ON oi.product_id = p.id
+    WHERE EXTRACT(YEAR FROM oi.created_at) = 2024
+    GROUP BY p.category
+
+- id: trk04
+  category: tricky
+  difficulty: medium
+  question: How many users have never placed an order?
+  gold_sql: |
+    SELECT COUNT(*) AS users_without_orders
+    FROM `bigquery-public-data.thelook_ecommerce.users` u
+    LEFT JOIN (SELECT DISTINCT user_id FROM `bigquery-public-data.thelook_ecommerce.orders`) o
+      ON u.id = o.user_id
+    WHERE o.user_id IS NULL
+
+- id: trk05
+  category: tricky
+  difficulty: easy
+  question: What fraction of orders placed in 2024 contained more than one item?
+  gold_sql: |
+    SELECT COUNTIF(num_of_item > 1) / COUNT(*) AS multi_item_share
+    FROM `bigquery-public-data.thelook_ecommerce.orders`
+    WHERE EXTRACT(YEAR FROM created_at) = 2024
+
+- id: trk06
+  category: tricky
+  difficulty: medium
+  question: What was our average order value in 2024?
+  gold_sql: |
+    SELECT SUM(sale_price) / COUNT(DISTINCT order_id) AS aov
+    FROM `bigquery-public-data.thelook_ecommerce.order_items`
+    WHERE status NOT IN ('Cancelled', 'Returned') AND EXTRACT(YEAR FROM created_at) = 2024

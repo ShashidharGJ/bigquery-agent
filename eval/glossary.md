@@ -1,0 +1,13 @@
+# Business glossary (thelook_ecommerce)
+- Revenue (also "sales") = SUM(order_items.sale_price) over items whose order_items.status is NOT 'Cancelled' or 'Returned'. Date it by order_items.created_at.
+- Profit = SUM(order_items.sale_price - products.cost) over the same items (join products on order_items.product_id = products.id). Gross margin = profit / revenue.
+- Average order value (AOV) = revenue / number of distinct order_id among those items.
+- Orders are counted from the orders table, all statuses, unless the question says otherwise. Date them by orders.created_at.
+- Customer = a user with at least one order whose status is not 'Cancelled'. A user's first order = their earliest orders.created_at (any status).
+- Return rate = returned items / all items, by order_items.status ('Returned'), all statuses in the denominator.
+- Rates, shares and growth are fractions between 0 and 1 (not percentages).
+- Months are DATE_TRUNC(DATE(created_at), MONTH) (a DATE on the 1st). Years are EXTRACT(YEAR FROM created_at) (an INT64). Day of week is EXTRACT(DAYOFWEEK ...) (1 = Sunday).
+- Durations in days use TIMESTAMP_DIFF(end, start, DAY).
+- Sessions come from events.session_id; a session converted if it has an event_type = 'purchase' event.
+- Top-N: order by the metric descending, break ties by name/id ascending.
+- "In 2024" means created_at within calendar year 2024 (UTC).
